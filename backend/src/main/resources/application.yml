@@ -1,0 +1,40 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nexcloud}
+    username: ${DB_USER:nexcloud}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties.hibernate.jdbc.time_zone: UTC
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      password: ${REDIS_PASSWORD:}
+      repositories.enabled: false
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+server:
+  forward-headers-strategy: native
+  error.include-message: never
+  tomcat.max-http-form-post-size: 64KB
+management:
+  server.port: 9090        # not published outside the container network
+  endpoints.web.exposure.include: health,prometheus
+  health.mail.enabled: false
+springdoc:
+  api-docs.enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui.enabled: ${API_DOCS_ENABLED:false}
+nexcloud:
+  jwt-secret: ${JWT_SECRET}            # base64, at least 32 bytes
+  public-url: ${PUBLIC_URL:http://localhost:8080}
+  mail-from: ${MAIL_FROM:no-reply@nexcloud.local}
+  cookie-secure: ${COOKIE_SECURE:true}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:8080}
+  access-ttl: 10m
+  refresh-ttl: 7d
+  login-max-attempts: 5
+  login-window: 15m
