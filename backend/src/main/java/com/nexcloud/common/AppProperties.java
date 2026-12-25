@@ -5,7 +5,7 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("nexcloud")
-public record AppProperties(String jwtSecret, String publicUrl, String mailFrom, boolean cookieSecure,
-                            List<String> allowedOrigins, Duration accessTtl, Duration refreshTtl,
-                            int loginMaxAttempts, Duration loginWindow) {
+public record AppProperties(String jwtSecret, String publicUrl, String mailFrom, String resendApiKey,
+                            boolean cookieSecure, List<String> allowedOrigins, Duration accessTtl,
+                            Duration refreshTtl, int loginMaxAttempts, Duration loginWindow) {
 }
