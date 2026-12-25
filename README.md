@@ -1,141 +1,106 @@
-# NexCloud (stage 1)
+# NexCloud
 
-A cloud management console. **Compute is simulated: no real infrastructure is created and nothing is billed.**
+A security-first, multi-tenant **Cloud Management Console** (mini AWS/GCP) built with **Spring Boot 3.5 (Java 21)**, **React 19 + TypeScript + Tailwind CSS v4**, **PostgreSQL**, and **Redis**.
 
-## Verification status
+> **Note:** Cloud infrastructure (VMs, Kubernetes, Storage, Networking, Databases, Billing) is **simulated** — no real cloud resources are provisioned and nothing is billed. All metadata, state transitions, permissions, and audit trails are persisted in PostgreSQL.
 
-| Part | Checked how |
+## Live Demo
+
+| Service | URL |
 |---|---|
-| Frontend | Type-check and production build pass; pages viewed in headless Chromium with stand-in API data |
-| Database migrations and the more complex SQL | Run on PostgreSQL 16 |
-| Permission, state machine, password and slug rules | Compiled with `javac` and exercised |
-| **Spring Boot backend** | **Not compiled or run.** Maven Central was unreachable while it was written |
-| Docker Compose, CI, `SecurityFlowIT` | **Not run** |
+| **NexCloud Console (Frontend)** | https://nexcloud-web.onrender.com |
+| **Backend API** | https://nexcloud-backend.onrender.com |
+| **GitHub Repository** | https://github.com/rishabhmishra459/NexCloud |
 
-Expect to fix some compile or startup errors on the first build.
+*(Hosted on Render Free Tier — the first request after inactivity may take ~30–50 seconds to wake up.)*
 
-## Run
+---
+
+## Features
+
+- **Authentication & Sessions**: Register, email verification, login, logout, forgot/reset password, change password, active sessions management.
+- **Security Hardening**: `HttpOnly`, `Secure`, `SameSite=Strict` cookies, HS256 JWT access tokens (10 min), SHA-256 hashed rotating refresh tokens, CSRF (`XSRF-TOKEN`) protection, Redis rate limiting, BCrypt (cost 12).
+- **IAM & RBAC**: Organizations, Projects (create/update/archive/delete), 10 built-in roles, custom roles, Permissions Matrix, team invitations, Service Accounts, default-deny authorization.
+- **Compute Engine (simulated)**: Cross-project Virtual Machines (create/start/stop/restart/delete via async job worker), Instance Templates (1-click launch), Built-in & Custom Images.
+- **Kubernetes (simulated)**: Clusters (create/scale/stop/start/delete) & Workloads (`Deployment`, `StatefulSet`, `DaemonSet`, `Job` with replica scaling).
+- **Storage (simulated)**: Buckets (storage classes, public/private toggle, versioning) & Objects (upload, preview, delete).
+- **Networking (simulated)**: Virtual Networks (VPC), Subnets, Firewall Rules (priority allow/deny, enable/disable), Load Balancers.
+- **Databases (simulated)**: Managed DB metadata (`PostgreSQL 16`, `MySQL 8.4`, `Redis 7`).
+- **Security Center**: Security Overview (posture score & checks), **TOTP MFA** (RFC 6238 + hashed backup codes), **API Keys** (one-time secret, SHA-256 hashed), Security Policies.
+- **Monitoring**: Live Metrics charts (Recharts), Alert Rules (auto-evaluated `OK` / `FIRING` / `MUTED`), searchable Logs Explorer.
+- **Billing (simulated)**: Overview & cost chart computed from active resources, Usage breakdown, Budgets, Invoices.
+- **Append-Only Audit Logs**: PostgreSQL trigger blocks `UPDATE`, `DELETE`, and `TRUNCATE` on `audit_logs`.
+- **UI**: Responsive layout, light/dark themes, `Ctrl+K` command palette, sortable/filterable paginated tables.
+
+---
+
+## Tech Stack
+
+- **Backend**: Java 21, Spring Boot 3.5.16, Spring Security, Spring Data JPA / JDBC, Flyway migrations (`V1`–`V3`), Resend HTTPS email API + SMTP fallback, Micrometer + Prometheus.
+- **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4, TanStack Query, Axios, Recharts, Lucide Icons.
+- **Infrastructure**: PostgreSQL 16/18, Redis 7, Nginx (unprivileged), Prometheus, Mailpit (dev email catcher), Docker Compose, Render Blueprint (`render.yaml`).
+
+---
+
+## Run Locally (Docker Compose)
 
 ```bash
-cp .env.example .env     # fill in the three secrets
+git clone https://github.com/rishabhmishra459/NexCloud.git
+cd NexCloud
+cp .env.example .env     # fill in DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET
 docker compose up --build
 ```
 
-- Console: http://localhost:8080 (use Chrome or Firefox: cookies are `Secure`, which Safari refuses over plain HTTP)
-- Verification and invitation mail: http://localhost:8025
-- Prometheus: http://localhost:9091
-- OpenAPI: set `API_DOCS_ENABLED=true`, then http://localhost:8080/swagger-ui/index.html
+- **Console**: http://localhost:8080 *(use Chrome or Firefox: cookies are `Secure`)*
+- **Mailpit (local verification & invite emails)**: http://localhost:8025
+- **Prometheus**: http://localhost:9091
+- **OpenAPI / Swagger UI**: set `API_DOCS_ENABLED=true`, then visit http://localhost:8080/swagger-ui/index.html
 
-Tests: `cd backend && mvn verify` (needs Docker).
+Run backend tests:
 
-## Scope
+```bash
+cd backend && mvn test
+```
 
-**Built:** registration, email verification, login, logout, refresh rotation, password reset and change, sessions;
-organizations; projects (create, update, archive, delete); built-in roles, custom roles (API only), invitations,
-role assignment; audit log; simulated VMs; dashboard; command palette; light and dark themes.
+---
 
-**Not built:** MFA and backup codes, Google sign-in, suspicious-login detection, API keys, service accounts,
-Platform Admin, security policies and Security Center, storage (MinIO), networking, databases, Kubernetes,
-monitoring and alerts, billing, notifications, landing, privacy and terms pages, dedicated 401/403 pages.
+## Deploy on Render
 
-**Departures from the specification:** UI components are hand-written Tailwind, not Shadcn UI. DTOs are records with
-no separate mapper layer. Some small modules keep logic in the controller. Authorization is explicit service calls
-rather than `@PreAuthorize`. The navigation hides nothing by permission yet; the API rejects what is not allowed.
+This repository includes a ready-to-use Render Blueprint ([render.yaml](render.yaml)) that provisions PostgreSQL, Redis, `nexcloud-backend`, and `nexcloud-web` (Nginx dynamically proxies `/api` to `BACKEND_URL` via `nginx.conf.template`).
 
-**Dependency note:** the specification asks for Spring Boot 3.x. Open-source support for 3.5 ended in mid-2026,
-so plan a move to Spring Boot 4 (and Spring Security 7) before production.
+1. Open **Render Dashboard → New + → Blueprint** and select `rishabhmishra459/NexCloud`.
+2. Fill in the prompted environment variables:
+   - `nexcloud-backend`: `JWT_SECRET` (`openssl rand -base64 32`), `DB_URL` (`jdbc:postgresql://<INTERNAL_HOST>:5432/<DB_NAME>`), `PUBLIC_URL`, `ALLOWED_ORIGINS`, and `RESEND_API_KEY` + `MAIL_FROM` *(recommended on Render Free Tier since outbound SMTP ports are blocked)*.
+   - `nexcloud-web`: `BACKEND_URL` (`https://<your-backend>.onrender.com`).
+3. Deploy — Flyway automatically applies migrations `V1`–`V3` on startup.
 
-## Architecture
+---
 
-A modular monolith: `auth`, `user`, `organization`, `project`, `iam`, `compute`, `audit`, `notification`,
-`security`, `common`.
+## Architecture & Modules
 
-## Authentication flows
-
-| Flow | Behaviour |
-|---|---|
-| Register | Always answers 202. New address: verification link (24 h, single use). Existing address: notice mail |
-| Login | Throttled per email+IP (5 per 15 min) and per IP (50). One generic error for all failures |
-| Access token | HS256 JWT, 10 min, issuer and audience checked; session checked on every request |
-| Refresh token | 256-bit random, only its SHA-256 stored, single use. Reuse revokes the session. Session ends after 7 days |
-| Logout | Revokes the session server side and clears cookies |
-| Forgot / reset | Generic answer; 30 min single-use link; reset revokes every session and verifies the email |
-| Change password | Requires the current password; revokes other sessions |
-
-Decisions:
-- Cookies are `HttpOnly`, `Secure`, `SameSite=Strict`; CSRF uses the `XSRF-TOKEN` cookie and header. Nothing sensitive is in `localStorage`.
-- BCrypt cost 12, passwords of 12 characters to 72 bytes.
-- One-time link tokens travel in the URL fragment, so servers and proxies do not log them.
-- If a verification link expires, "Forgot password" also verifies the address.
-- Production needs TLS (with HSTS) at the proxy, a secret manager, a real SMTP server and database backups.
-
-## Authorization rules
-
-1. Default deny. Every tenant endpoint checks the permission on the server.
-2. An organization-wide assignment applies to all its projects. A project assignment applies only to that project.
-3. Organization-level actions (create project, organization audit log, list members) need an organization-wide grant.
-4. No grant at all returns 404, so ids from other tenants are not confirmed. A grant without the permission returns 403.
-5. Nobody can assign or remove a role with permissions they do not hold.
-6. An organization always keeps at least one owner.
-
-## Audit log limits
-
-A trigger rejects UPDATE, DELETE and TRUNCATE. A database superuser or the table owner can still disable it, and the
-application currently connects as the owner. For tamper resistance, use a separate migration user, give the
-application only INSERT and SELECT on `audit_logs`, and ship events to write-once storage. No automatic retention
-or purge is configured. Not every event is audited: registration, email verification and profile edits are not.
-
-## Other known limits
-
-- Rate limiting covers authentication endpoints only.
-- The job worker runs the provider inside a database transaction. Change that before adding a real provider.
-- Project lists and member lists are paged in the browser, not by the API.
-
-## API (`/api/v1`)
-
-- `auth`: `csrf`, `register`, `verify-email`, `login`, `refresh`, `logout`, `forgot-password`, `reset-password`
-- `users/me`: get, patch, `password`, `sessions`
-- `organizations`: create, list, `{id}`, `{id}/summary`, `{id}/audit-logs`
-- `projects`: CRUD, `{id}/audit-logs`, `{id}/instances` (+ `start`, `stop`, `restart`, delete)
-- `iam`: `roles`, `members`, `role-assignments`, `invitations`
-
-## Data model
+Backend modular monolith (`backend/src/main/java/com/nexcloud`):
+`auth`, `user`, `organization`, `project`, `iam`, `compute`, `platform`, `audit`, `notification`, `security`, `common`.
 
 ```mermaid
 erDiagram
   users ||--o{ user_sessions : has
   user_sessions ||--o{ refresh_tokens : rotates
-  users ||--o{ email_verification_tokens : receives
-  users ||--o{ password_reset_tokens : receives
   users ||--o{ organization_members : joins
-  organizations ||--o{ organization_members : has
   organizations ||--o{ projects : owns
   organizations ||--o{ roles : defines
-  organizations ||--o{ invitations : sends
-  projects |o--o{ invitations : scopes
-  users ||--o{ invitations : creates
   roles ||--o{ role_permissions : grants
   permissions ||--o{ role_permissions : in
   organization_members ||--o{ role_assignments : holds
-  roles ||--o{ role_assignments : assigned
-  roles ||--o{ invitations : offers
-  projects |o--o{ role_assignments : scopes
   projects ||--o{ compute_instances : contains
+  projects ||--o{ k8s_clusters : contains
+  projects ||--o{ storage_buckets : contains
+  projects ||--o{ virtual_networks : contains
+  projects ||--o{ database_instances : contains
   compute_instances ||--o{ async_jobs : queues
-  audit_logs {
-    uuid id PK
-    uuid actor_id "no foreign keys, by design"
-    uuid organization_id
-    uuid project_id
-    string action
-    string result
-  }
 ```
 
-## Suggested next stages
+## Security Notes
 
-1. Get the backend compiling and `mvn verify` green; extend integration tests to auth and IAM.
-2. TOTP MFA, API keys and service accounts, Security Center.
-3. Storage with MinIO.
-4. Monitoring, billing estimates, notifications.
-5. Networking, database metadata, Kubernetes placeholders.
+- Keep `COOKIE_SECURE=true` behind HTTPS in production.
+- Never commit `.env` or API keys.
+- In production, use a dedicated least-privilege database user for `audit_logs` (`INSERT` and `SELECT` only) rather than the table owner.
