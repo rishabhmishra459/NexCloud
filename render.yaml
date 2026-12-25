@@ -1,0 +1,74 @@
+services:
+  - type: web
+    name: nexcloud-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/auth/csrf
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DB_URL
+        sync: false # jdbc:postgresql://<HOST>:<PORT>/<DATABASE>
+      - key: DB_USER
+        fromDatabase:
+          name: nexcloud-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: nexcloud-db
+          property: password
+      - key: REDIS_HOST
+        fromService:
+          type: keyvalue
+          name: nexcloud-redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: keyvalue
+          name: nexcloud-redis
+          property: port
+      - key: JWT_SECRET
+        sync: false # base64 string decoding to >= 32 bytes (openssl rand -base64 32)
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: PUBLIC_URL
+        sync: false # https://<your-nexcloud-web>.onrender.com
+      - key: ALLOWED_ORIGINS
+        sync: false # https://<your-nexcloud-web>.onrender.com
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: API_DOCS_ENABLED
+        value: "false"
+
+  - type: web
+    name: nexcloud-web
+    runtime: docker
+    plan: free
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: BACKEND_URL
+        sync: false # https://<your-nexcloud-backend>.onrender.com
+
+  - type: keyvalue
+    name: nexcloud-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: nexcloud-db
+    plan: free
+    databaseName: nexcloud
+    user: nexcloud

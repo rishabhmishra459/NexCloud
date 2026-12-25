@@ -10,6 +10,7 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       repositories.enabled: false
   mail:
@@ -18,6 +19,7 @@ spring:
     username: ${SMTP_USER:}
     password: ${SMTP_PASSWORD:}
 server:
+  port: ${PORT:8080}
   forward-headers-strategy: native
   error.include-message: never
   tomcat.max-http-form-post-size: 64KB
